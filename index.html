@@ -297,10 +297,11 @@
       <label>同车人数</label>
       <div class="seg three" id="segShare">
         <button type="button" data-share="1" class="on">1 人<span>单独一车</span></button>
-        <button type="button" data-share="2">2 人<span>车费·里程平分</span></button>
-        <button type="button" data-share="3">3 人<span>车费·里程平分</span></button>
+        <button type="button" data-share="2">2 人<span>每人单独计费</span></button>
+        <button type="button" data-share="3">3 人<span>每人单独计费</span></button>
       </div>
     </div>
+    <p class="tip" style="margin:-2px 0 10px">同车人数只用于记录和打印标注，<b>不参与金额计算</b>：每位病人各自单独结算，本页只算其中一位病人的费用。</p>
     <div class="two">
       <div class="field">
         <label>运送里程（单程，公里）</label>
@@ -488,9 +489,15 @@ let state = load() || JSON.parse(JSON.stringify(DEFAULT));
 if(!Array.isArray(state.custom)) state.custom = [];
 if(!state.c) state.c = {};
 if(state.c.reg === undefined) state.c.reg = 1;   /* 老存档没有挂号费，补默认 1 */
-/* 每人一份的基础项：挂号费、院前急救费——随同车人数自动按人数计；救护车费仍按人平分 */
-const PER_HEAD = ['reg','pre','nur'];
-/* 同车人数：1 = 单独一车；2/3 = 多人同车，救护车费与里程费按人平分 */
+/* 只按一位病人计费：同车人数不再放大数量、也不平分任何费用（PER_HEAD 已停用） */
+const PER_HEAD = [];
+/* 同车人数：只作记录与打印标注，1 = 单独一车，2/3 = 多人同车但每人各自结算 */
+/* 旧存档修正：以前同车人数会把挂号费/院前急救费放大成 2、3 份，新规则每人各算一份，统一压回 1 */
+function fixOldShare(){
+  var n = parseInt(state.share) || 1;
+  if(n > 1){ ['reg','pre','nur'].forEach(function(id){ if((state.c[id] || 0) > 1) state.c[id] = 1; }); }
+}
+fixOldShare();
 function shareN(){
   const n = parseInt(state.share) || 1;
   return Math.max(1, Math.min(3, n));
@@ -529,10 +536,7 @@ function qtyOf(item){
 /* ===================== 渲染列表 ===================== */
 function rowHTML(item){
   const q = qtyOf(item);
-  const sp = shareN();
-  const shareTip = (item.id === 'car' && sp > 1)
-    ? ` · 人均 ¥${money(round2(item.price / sp))}`
-    : '';
+  const shareTip = '';
   return `<div class="row${q > 0 ? ' on' : ''}" data-row="${item.id}" data-id="${item.id}">
     <div class="info"><div class="nm">${item.name}</div>
       <div class="sub">¥${money(item.price)}/${item.unit}${item.note ? ' · ' + item.note : ''}${shareTip}</div></div>
@@ -571,24 +575,14 @@ function calc(){
   base.forEach(it => {
     const q = qtyOf(it);
     if(q <= 0) return;
-    /* 多人同车：救护车费按人平分，其余基础项目不变 */
-    if(sp > 1 && it.id === 'car'){
-      push(it.name, `${q} ${it.unit} × ¥${money(it.price)} ÷ ${sp} 人`, round2(it.price * q / sp),
-        (it.note ? it.note + ' · ' : '') + `${sp} 人同车平分`);
-    } else {
-      const memo = [it.note, (sp > 1 && PER_HEAD.indexOf(it.id) >= 0) ? `按 ${sp} 人每人一份` : ''].filter(Boolean).join(' · ');
-      push(it.name, `${q} ${it.unit} × ¥${money(it.price)}`, it.price * q, memo);
-    }
+    /* 一律按一位病人计费：救护车费全额，不平分、不按人数累加 */
+    push(it.name, `${q} ${it.unit} × ¥${money(it.price)}`, it.price * q, it.note);
   });
 
   const ki = kmInfo();
   if(ki.fee > 0){
     const label = state.mode === 'out' ? '救护车里程费（市外）' : '救护车里程费（市内超 5 公里）';
-    if(sp > 1){
-      push(label, ki.desc + ` ÷ ${sp} 人`, round2(ki.fee / sp), `${sp} 人同车平分`);
-    } else {
-      push(label, ki.desc, ki.fee);
-    }
+    push(label, ki.desc, ki.fee);
   }
 
   ['treat','iv','res','trauma','cath','sup','drug'].forEach(cat => {
@@ -651,10 +645,10 @@ function update(){
 
   const ki = kmInfo();
   const sp = shareN();
-  $('#kmFeeLb').textContent = sp > 1 ? '里程费（人均，自动计算）' : '里程费（自动计算）';
-  $('#kmFee').textContent = '¥' + money(round2(ki.fee / sp));
+  $('#kmFeeLb').textContent = '里程费（自动计算）';
+  $('#kmFee').textContent = '¥' + money(ki.fee);
   $('#kmTip').textContent = sp > 1
-    ? `总里程费 ¥${money(ki.fee)}，同车 ${sp} 人，人均 ¥${money(round2(ki.fee / sp))}；救护车费同样按 ${sp} 人平分，其他项目不变。`
+    ? `同车 ${sp} 人，每人单独核算（本页只算其中 1 人）：里程费 ¥${money(ki.fee)}，不平分。`
     : ki.desc;
 
   $('#total').textContent = money(total);
@@ -663,11 +657,9 @@ function update(){
   let baseSum = 0;
   ALL.filter(i => i.cat === 'base').forEach(it => {
     const q = qtyOf(it); if(q <= 0) return;
-    baseSum += (sp > 1 && it.id === 'car') ? round2(it.price * q / sp) : it.price * q;
+    baseSum += it.price * q;
   });
-  $('#tag-base').textContent = baseSum > 0
-    ? `小计 ¥${money(round2(baseSum))}` + (sp > 1 ? ` · 人均 ¥${money(round2(baseSum / sp))}` : '')
-    : '';
+  $('#tag-base').textContent = baseSum > 0 ? `小计 ¥${money(round2(baseSum))}` : '';
 
   const drugCount = DRUGS.filter(d => (state.c[d.id] || 0) > 0).length;
   $('#tag-drug').textContent = drugCount ? `已选 ${drugCount} 项` : '';
@@ -694,7 +686,7 @@ function summaryText(){
   let t = '120 急救转运费用明细\n';
   if(state.patient.trim()) t += '患者：' + state.patient.trim() + '\n';
   t += '计费范围：' + (state.mode === 'out' ? '市外（8 元/公里·来回）' : '市内（超 5 公里 3 元/公里）') + '\n';
-  if(shareN() > 1) t += '同车：' + shareN() + ' 人（救护车费、里程费按人平分）\n';
+  if(shareN() > 1) t += '同车：' + shareN() + ' 人（每人单独核算，本单为其中 1 人）\n';
   t += '————————————\n';
   lines.forEach((l, i) => { t += `${i + 1}. ${l.name}（${l.note}） ¥${money(l.amt)}\n`; });
   t += '————————————\n合计：¥' + money(total) + ' 元\n';
@@ -713,10 +705,8 @@ document.addEventListener('click', e => {
   const segS = e.target.closest('#segShare button');
   if(segS){
     state.share = Math.max(1, Math.min(3, parseInt(segS.dataset.share) || 1));
-    const nHead = shareN();
-    PER_HEAD.forEach(id => { if((state.c[id] || 0) > 0) state.c[id] = nHead; });
     document.querySelectorAll('#segShare button').forEach(b => b.classList.toggle('on', b === segS));
-    build();          /* 救护车费单价提示需按人数刷新 */
+    build();
     update();
     return;
   }
@@ -807,7 +797,7 @@ function buildPrintHTML(){
     <h1>120 急救转运费用明细</h1>
     <div class="meta">
       患者：${state.patient.trim() || '__________'} &nbsp;&nbsp; 计费范围：${state.mode === 'out' ? '市外（8 元/公里·来回）' : '市内（超 5 公里 3 元/公里）'}
-      &nbsp;&nbsp; 里程：${state.km || 0} 公里${shareN() > 1 ? ` &nbsp;&nbsp; 同车：${shareN()} 人（救护车费、里程费按人平分）` : ''} &nbsp;&nbsp; 打印时间：${stamp}
+      &nbsp;&nbsp; 里程：${state.km || 0} 公里${shareN() > 1 ? ` &nbsp;&nbsp; 同车：${shareN()} 人（每人单独核算，本单为其中 1 人）` : ''} &nbsp;&nbsp; 打印时间：${stamp}
     </div>
     <table>
       <thead><tr><th style="width:38px">序号</th><th>项目</th><th style="width:150px">数量 / 单价</th><th style="width:80px">金额（元）</th></tr></thead>
@@ -854,7 +844,7 @@ function buildBillCanvas(){
   };
   const metaA = '患者：' + (String(state.patient || '').trim() || '____________')
     + '　　计费范围：' + (state.mode === 'out' ? '市外（8 元/公里·来回）' : '市内（超 5 公里 3 元/公里）');
-  const metaB = '里程：' + (state.km || 0) + ' 公里' + (shareN() > 1 ? `　　同车：${shareN()} 人（救护车费、里程费按人平分）` : '') + '　　打印时间：' + stamp;
+  const metaB = '里程：' + (state.km || 0) + ' 公里' + (shareN() > 1 ? `　　同车：${shareN()} 人（每人单独核算，本单为其中 1 人）` : '') + '　　打印时间：' + stamp;
   const noteText = '单价依据院内《120 急救收费项目汇总》执行，如遇物价调整以现行文件为准。本单为费用测算清单，正式收费以收费票据为准。';
   const metaLines = wrap(metaA, '22px ' + F, TW).concat(wrap(metaB, '22px ' + F, TW));
   const noteLines = wrap(noteText, '20px ' + F, TW);
