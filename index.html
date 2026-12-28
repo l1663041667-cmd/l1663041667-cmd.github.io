@@ -21,7 +21,7 @@
     background:linear-gradient(135deg,#1668dc,#0ea5a5);
     border-radius:0 0 18px 18px;box-shadow:0 6px 18px rgba(22,104,220,.18);
   }
-  header.top .ttl{font-size:18px;font-weight:700;letter-spacing:.3px;padding-right:92px}
+  header.top .ttl{font-size:18px;font-weight:700;letter-spacing:.3px;padding-right:104px}
   header.top .sub{font-size:11.5px;opacity:.88;margin-top:3px}
   header.top .ver{
     position:absolute;right:14px;top:13px;font-size:10.5px;line-height:1.6;
@@ -93,6 +93,10 @@
   .seg button span{display:block;font-size:11px;opacity:.85;margin-top:2px}
   .seg button.on{background:var(--on-bg);border-color:#a9cbf7;color:var(--blue);font-weight:600}
   .tip{font-size:11.5px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+  .kmhint{
+    font-size:11.5px;line-height:1.5;color:#a3601a;background:#fff8e8;
+    border:1px solid #f4e0b5;border-radius:8px;padding:5px 8px;margin-bottom:6px;
+  }
 
   .grp{margin:14px 0 2px;font-size:12px;color:var(--mut);font-weight:600;letter-spacing:.4px}
   .grp:first-of-type{margin-top:2px}
@@ -260,7 +264,7 @@
 <header class="top">
   <div class="ttl">120 急救费用计算器</div>
   <div class="sub">院前急救转运计费 · 单价依据《120 急救收费项目汇总》</div>
-  <span class="ver" id="verDate">更新 2026.12.28</span>
+  <span class="ver" id="verDate">更新 2026.12.28 12:50</span>
 </header>
 
 <main class="layout">
@@ -301,10 +305,10 @@
         <button type="button" data-share="3">3 人<span>里程费平分</span></button>
       </div>
     </div>
-    <p class="tip" style="margin:-2px 0 10px">同车人数只作用于<b>里程费平分</b>：救护车费、挂号费、院前急救费等<b>不分摊</b>，每位病人各自承担；本页只算其中一位病人的费用。</p>
     <div class="two">
       <div class="field">
         <label>运送里程（单程，公里）</label>
+        <div class="kmhint" id="kmHint">送我院单程计费；他院全程计费</div>
         <input id="km" type="number" min="0" step="0.1" placeholder="公里数" inputmode="decimal">
       </div>
       <div class="field">
@@ -649,6 +653,8 @@ function update(){
 
   const ki = kmInfo();
   const sp = shareN();
+  const kh = document.getElementById('kmHint');
+  if(kh) kh.style.display = (state.mode === 'out') ? 'none' : 'block';
   $('#kmFeeLb').textContent = sp > 1 ? '里程费（人均，自动计算）' : '里程费（自动计算）';
   $('#kmFee').textContent = '¥' + money(round2(ki.fee / sp));
   $('#kmTip').textContent = sp > 1
@@ -1014,7 +1020,7 @@ window.addEventListener('load', () => { setHdr(); spy(); });
   const d = new Date(document.lastModified);
   if(isNaN(d.getTime()) || d.getFullYear() < 2000) return;
   const p = n => pad2(n);
-  el.textContent = '更新 ' + d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate());
+  el.textContent = '更新 ' + d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   el.title = '文件最后修改：' + d.toLocaleString('zh-CN');
 })();
 </script>
