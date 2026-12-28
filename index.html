@@ -297,15 +297,15 @@
       <label>同车人数</label>
       <div class="seg three" id="segShare">
         <button type="button" data-share="1" class="on">1 人<span>单独一车</span></button>
-        <button type="button" data-share="2">2 人<span>每人单独计费</span></button>
-        <button type="button" data-share="3">3 人<span>每人单独计费</span></button>
+        <button type="button" data-share="2">2 人<span>里程费平分</span></button>
+        <button type="button" data-share="3">3 人<span>里程费平分</span></button>
       </div>
     </div>
-    <p class="tip" style="margin:-2px 0 10px">同车人数只用于记录和打印标注，<b>不参与金额计算</b>：每位病人各自单独结算，本页只算其中一位病人的费用。</p>
+    <p class="tip" style="margin:-2px 0 10px">同车人数只作用于<b>里程费平分</b>：救护车费、挂号费、院前急救费等<b>不分摊</b>，每位病人各自承担；本页只算其中一位病人的费用。</p>
     <div class="two">
       <div class="field">
         <label>运送里程（单程，公里）</label>
-        <input id="km" type="number" min="0" step="0.1" value="0" inputmode="decimal">
+        <input id="km" type="number" min="0" step="0.1" placeholder="公里数" inputmode="decimal">
       </div>
       <div class="field">
         <label id="kmFeeLb">里程费（自动计算）</label>
@@ -582,7 +582,11 @@ function calc(){
   const ki = kmInfo();
   if(ki.fee > 0){
     const label = state.mode === 'out' ? '救护车里程费（市外）' : '救护车里程费（市内超 5 公里）';
-    push(label, ki.desc, ki.fee);
+    if(sp > 1){
+      push(label, ki.desc + ` ÷ ${sp} 人`, round2(ki.fee / sp), `${sp} 人同车，里程费平分`);
+    } else {
+      push(label, ki.desc, ki.fee);
+    }
   }
 
   ['treat','iv','res','trauma','cath','sup','drug'].forEach(cat => {
@@ -645,10 +649,10 @@ function update(){
 
   const ki = kmInfo();
   const sp = shareN();
-  $('#kmFeeLb').textContent = '里程费（自动计算）';
-  $('#kmFee').textContent = '¥' + money(ki.fee);
+  $('#kmFeeLb').textContent = sp > 1 ? '里程费（人均，自动计算）' : '里程费（自动计算）';
+  $('#kmFee').textContent = '¥' + money(round2(ki.fee / sp));
   $('#kmTip').textContent = sp > 1
-    ? `同车 ${sp} 人，每人单独核算（本页只算其中 1 人）：里程费 ¥${money(ki.fee)}，不平分。`
+    ? `同车 ${sp} 人：总里程费 ¥${money(ki.fee)}，平分后人均 ¥${money(round2(ki.fee / sp))}；救护车费不平分，每人 ¥50.00 全额。`
     : ki.desc;
 
   $('#total').textContent = money(total);
@@ -686,7 +690,7 @@ function summaryText(){
   let t = '120 急救转运费用明细\n';
   if(state.patient.trim()) t += '患者：' + state.patient.trim() + '\n';
   t += '计费范围：' + (state.mode === 'out' ? '市外（8 元/公里·来回）' : '市内（超 5 公里 3 元/公里）') + '\n';
-  if(shareN() > 1) t += '同车：' + shareN() + ' 人（每人单独核算，本单为其中 1 人）\n';
+  if(shareN() > 1) t += '同车：' + shareN() + ' 人（里程费平分，救护车费等不分摊，本单为其中 1 人）\n';
   t += '————————————\n';
   lines.forEach((l, i) => { t += `${i + 1}. ${l.name}（${l.note}） ¥${money(l.amt)}\n`; });
   t += '————————————\n合计：¥' + money(total) + ' 元\n';
@@ -797,7 +801,7 @@ function buildPrintHTML(){
     <h1>120 急救转运费用明细</h1>
     <div class="meta">
       患者：${state.patient.trim() || '__________'} &nbsp;&nbsp; 计费范围：${state.mode === 'out' ? '市外（8 元/公里·来回）' : '市内（超 5 公里 3 元/公里）'}
-      &nbsp;&nbsp; 里程：${state.km || 0} 公里${shareN() > 1 ? ` &nbsp;&nbsp; 同车：${shareN()} 人（每人单独核算，本单为其中 1 人）` : ''} &nbsp;&nbsp; 打印时间：${stamp}
+      &nbsp;&nbsp; 里程：${state.km || 0} 公里${shareN() > 1 ? ` &nbsp;&nbsp; 同车：${shareN()} 人（里程费平分，救护车费等不分摊，本单为其中 1 人）` : ''} &nbsp;&nbsp; 打印时间：${stamp}
     </div>
     <table>
       <thead><tr><th style="width:38px">序号</th><th>项目</th><th style="width:150px">数量 / 单价</th><th style="width:80px">金额（元）</th></tr></thead>
@@ -844,7 +848,7 @@ function buildBillCanvas(){
   };
   const metaA = '患者：' + (String(state.patient || '').trim() || '____________')
     + '　　计费范围：' + (state.mode === 'out' ? '市外（8 元/公里·来回）' : '市内（超 5 公里 3 元/公里）');
-  const metaB = '里程：' + (state.km || 0) + ' 公里' + (shareN() > 1 ? `　　同车：${shareN()} 人（每人单独核算，本单为其中 1 人）` : '') + '　　打印时间：' + stamp;
+  const metaB = '里程：' + (state.km || 0) + ' 公里' + (shareN() > 1 ? `　　同车：${shareN()} 人（里程费平分，救护车费等不分摊，本单为其中 1 人）` : '') + '　　打印时间：' + stamp;
   const noteText = '单价依据院内《120 急救收费项目汇总》执行，如遇物价调整以现行文件为准。本单为费用测算清单，正式收费以收费票据为准。';
   const metaLines = wrap(metaA, '22px ' + F, TW).concat(wrap(metaB, '22px ' + F, TW));
   const noteLines = wrap(noteText, '20px ' + F, TW);
@@ -946,7 +950,7 @@ function load(){
 
 function syncInputs(){
   $('#patient').value = state.patient || '';
-  $('#km').value = state.km || 0;
+  $('#km').value = state.km ? state.km : '';
   document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode));
   document.querySelectorAll('#segShare button').forEach(b => b.classList.toggle('on', (parseInt(b.dataset.share) || 1) === shareN()));
 }
