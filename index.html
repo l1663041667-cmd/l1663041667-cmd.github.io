@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>120 急救费用计算器</title>
+<style>
+  :root{
+    --blue:#1668dc; --teal:#0ea5a5; --ink:#16202b; --mut:#6b7c8f;
+    --bg:#f2f6fa; --line:#e6edf5; --card:#fff; --red:#d64545;
+    --on-bg:#eef5ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;padding-bottom:92px;background:var(--bg);color:var(--ink);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  }
+  header.top{
+    position:sticky;top:0;z-index:30;color:#fff;padding:14px 16px 16px;
+    background:linear-gradient(135deg,#1668dc,#0ea5a5);
+    border-radius:0 0 18px 18px;box-shadow:0 6px 18px rgba(22,104,220,.18);
+  }
+  header.top .ttl{font-size:18px;font-weight:700;letter-spacing:.3px;padding-right:92px}
+  header.top .sub{font-size:11.5px;opacity:.88;margin-top:3px}
+  header.top .ver{
+    position:absolute;right:14px;top:13px;font-size:10.5px;line-height:1.6;
+    padding:1px 8px;border-radius:999px;letter-spacing:.2px;white-space:nowrap;
+    background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.42);opacity:.95;
+  }
+  main.layout{max-width:920px;margin:0 auto;padding:0 12px 8px;display:block}
+  .main-col{min-width:0}
+  /* 目录：窄屏为吸顶横向胶囊条，宽屏为左侧固定栏 */
+  .toc{
+    position:sticky;top:var(--hdr,66px);z-index:25;
+    display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;
+    margin:0 -12px 8px;padding:9px 12px;
+    background:rgba(244,247,251,.94);backdrop-filter:blur(10px);
+    border-bottom:1px solid rgba(226,234,243,.9);
+  }
+  .toc::-webkit-scrollbar{display:none}
+  .toc a{
+    flex:0 0 auto;font-size:12.5px;color:var(--mut);text-decoration:none;white-space:nowrap;
+    background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 12px;
+    transition:background .15s,color .15s,border-color .15s;
+  }
+  .toc a.on{background:var(--on-bg);border-color:#a9cbf7;color:var(--blue);font-weight:600}
+  @media(min-width:1000px){
+    main.layout{display:grid;grid-template-columns:188px minmax(0,1fr);gap:18px;padding:16px 18px 8px;align-items:start}
+    .toc{
+      display:block;position:sticky;top:88px;overflow:visible;margin:0;padding:8px;
+      background:#fff;border:1px solid var(--line);border-radius:14px;border-bottom:1px solid var(--line);
+      box-shadow:0 1px 2px rgba(22,32,43,.04);backdrop-filter:none;
+    }
+    .toc::before{content:"目录";display:block;font-size:11px;letter-spacing:1.5px;color:var(--mut);padding:4px 10px 8px}
+    .toc a{display:block;border:0;border-radius:9px;padding:8px 10px;font-size:13px;background:transparent}
+    .toc a:hover{background:#f5f9fd}
+    .toc a.on{background:var(--on-bg);color:var(--blue);font-weight:600}
+  }
+  #sec-info,#sec-base,#sec-drug,#sec-other,.grp[id]{scroll-margin-top:calc(var(--hdr,66px) + 56px)}
+  @media(min-width:1000px){
+    #sec-info,#sec-base,#sec-drug,#sec-other,.grp[id]{scroll-margin-top:78px}
+  }
+
+  .hint{
+    font-size:11.5px;line-height:1.6;color:#8a6a2f;background:#fff8e8;
+    border:1px solid #f4e0b5;border-radius:12px;padding:9px 11px;margin:2px 0 12px;
+  }
+  .card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(22,32,43,.04)}
+  .card h2{font-size:14.5px;margin:0 0 10px;display:flex;align-items:center;gap:7px;font-weight:700}
+  .card h2::before{content:"";width:4px;height:14px;border-radius:2px;background:linear-gradient(#1668dc,#0ea5a5)}
+  .card h2 .tag{margin-left:auto;font-size:11.5px;font-weight:500;color:var(--mut)}
+
+  .field{margin-bottom:10px}
+  .field:last-child{margin-bottom:0}
+  .field label{display:block;font-size:12px;color:var(--mut);margin-bottom:5px}
+  .field input{
+    width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:11px;
+    font-size:14px;background:#fbfdff;color:var(--ink);outline:none;
+  }
+  .field input:focus{border-color:#9cc3f5;background:#fff}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .ro{
+    padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:#f6f9fd;
+    font-size:14px;font-weight:600;color:var(--blue);
+  }
+  .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .seg.three{grid-template-columns:repeat(3,1fr)}
+  .seg button{
+    font:inherit;text-align:left;padding:9px 11px;border-radius:11px;cursor:pointer;
+    border:1px solid var(--line);background:#fbfdff;color:var(--mut);line-height:1.35;
+  }
+  .seg button span{display:block;font-size:11px;opacity:.85;margin-top:2px}
+  .seg button.on{background:var(--on-bg);border-color:#a9cbf7;color:var(--blue);font-weight:600}
+  .tip{font-size:11.5px;color:var(--mut);margin:8px 0 0;line-height:1.6}
+
+  .grp{margin:14px 0 2px;font-size:12px;color:var(--mut);font-weight:600;letter-spacing:.4px}
+  .grp:first-of-type{margin-top:2px}
+  .list{border-top:1px solid #f1f6fb}
+  .list:empty{display:none}
+  .row{
+    display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #f4f8fc;cursor:pointer;
+  }
+  .row:last-child{border-bottom:none}
+  .row .nm{font-size:14px;line-height:1.35}
+  .row .sub{font-size:11.5px;color:var(--mut);margin-top:2px}
+  .row.on{background:linear-gradient(90deg,#f2f8ff,transparent 70%);border-radius:8px}
+  .row.on .nm{font-weight:600;color:#0d4f9e}
+  .row .info{flex:1;min-width:0}
+  .stp{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+  .stp button{
+    width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:#fff;
+    color:var(--blue);font-size:17px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  }
+  .stp button:active{background:var(--on-bg)}
+  .qn{min-width:26px;text-align:center;font-size:14px;font-weight:600;color:var(--mut)}
+  .row.on .qn{color:var(--blue)}
+  .auto .qn{font-size:11.5px;color:var(--mut);min-width:56px}
+  .auto .qn b{color:var(--blue);font-size:14px;margin-left:2px}
+
+  .search{
+    display:flex;align-items:center;gap:8px;background:#f5f9fd;border:1px solid var(--line);
+    border-radius:11px;padding:8px 11px;margin-bottom:6px;
+  }
+  .search input{flex:1;border:0;background:transparent;outline:none;font:inherit;color:var(--ink)}
+  .search span{font-size:13px;color:#9aabbd}
+
+  /* 其他费用（自定义录入） */
+  .orow{border:1px solid var(--line);border-radius:12px;padding:9px;margin-bottom:8px;background:#fbfdff}
+  .orow .r1{display:flex;gap:8px}
+  .orow .oname{
+    flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:8px 10px;
+    font-size:13.5px;background:#fff;outline:none;color:var(--ink);
+  }
+  .orow .odel{
+    flex:0 0 auto;border:1px solid #f6d2d2;background:#fff7f7;color:var(--red);
+    border-radius:9px;padding:0 11px;font:inherit;font-size:12.5px;cursor:pointer;
+  }
+  .orow .r2{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--mut)}
+  .orow .r2 input{
+    width:0;flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;
+    padding:6px 8px;font-size:13px;background:#fff;text-align:center;outline:none;color:var(--ink);
+  }
+  .orow .r2 input:focus{border-color:#9cc3f5}
+  .orow .osub{margin-left:auto;font-size:13px;font-weight:600;color:#0d4f9e;white-space:nowrap}
+  .add-btn{
+    width:100%;margin-top:2px;padding:10px;border-radius:11px;cursor:pointer;
+    border:1px dashed #b9d4f7;background:#f5faff;color:var(--blue);font:inherit;font-size:13.5px;
+  }
+  .add-btn:active{background:var(--on-bg)}
+
+  /* 底部合计条 */
+  .bar{
+    position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.97);
+    backdrop-filter:blur(8px);border-top:1px solid var(--line);
+    padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  }
+  .bar-in{max-width:920px;margin:0 auto;display:flex;align-items:center;gap:12px}
+  .bar .lb{font-size:11.5px;color:var(--mut)}
+  .bar .amt{font-size:22px;font-weight:700;color:#0d4f9e;line-height:1.1}
+  .bar .amt small{font-size:12px;font-weight:500;color:var(--mut);margin-left:2px}
+  .bar .lv{flex:1}
+  .btn-main{
+    border:0;border-radius:12px;padding:11px 18px;font:inherit;font-weight:600;color:#fff;cursor:pointer;
+    background:linear-gradient(135deg,#1668dc,#0e8fd5);box-shadow:0 6px 14px rgba(22,104,220,.25);
+  }
+  .btn-main:active{opacity:.9}
+  .btn-main .badge{font-weight:500;opacity:.85;font-size:12.5px;margin-left:2px}
+  body.lock{overflow:hidden}
+
+  /* 明细弹层 */
+  .mask{position:fixed;inset:0;background:rgba(16,26,38,.42);opacity:0;pointer-events:none;transition:.2s;z-index:50}
+  .mask.on{opacity:1;pointer-events:auto}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-radius:18px 18px 0 0;
+    max-width:620px;margin:0 auto;transform:translateY(102%);transition:transform .26s ease;
+    max-height:86vh;display:flex;flex-direction:column;
+  }
+  .sheet.on{transform:translateY(0)}
+  .sheet-hd{display:flex;align-items:center;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  .sheet-hd b{font-size:15px}
+  .sheet-hd .close{margin-left:auto;border:0;background:#f2f7fd;color:var(--mut);border-radius:9px;padding:6px 12px;font:inherit;cursor:pointer}
+  .sheet-body{overflow:auto;padding:6px 16px 4px}
+  .sl{display:flex;gap:12px;padding:9px 0;border-bottom:1px dashed #eef4fa}
+  .sl:last-child{border-bottom:none}
+  .sl .info{flex:1;min-width:0}
+  .sl .nm{font-size:13.5px}
+  .sl .ds{font-size:11.5px;color:var(--mut);margin-top:2px}
+  .sl .am{font-size:13.5px;font-weight:600;white-space:nowrap}
+  .empty{text-align:center;color:var(--mut);font-size:12.5px;padding:26px 0}
+  .sheet-total{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px;border-top:1px solid var(--line);font-weight:700}
+  .sheet-total span{font-size:19px;color:#0d4f9e}
+  .sheet-btns{display:flex;gap:9px;padding:0 16px calc(14px + env(safe-area-inset-bottom))}
+  .sheet-btns button{flex:1;padding:11px;border-radius:11px;font:inherit;cursor:pointer;border:1px solid var(--line);background:#fbfdff;color:#2c3e50}
+  .sheet-btns .primary{background:linear-gradient(135deg,#1668dc,#0e8fd5);color:#fff;border:0;font-weight:600}
+  .sheet-btns .danger{color:var(--red);border-color:#f6d2d2;background:#fff7f7}
+  /* 保存为图片 */
+  .imgmask{position:fixed;inset:0;z-index:70;background:rgba(8,16,28,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px}
+  .imgmask[hidden]{display:none}
+  .imgwrap{max-width:100%;max-height:82vh;overflow:auto;border-radius:10px;box-shadow:0 12px 34px rgba(0,0,0,.5);background:#fff}
+  #imgOut{display:block;width:100%;height:auto}
+  .imgtip{color:#d7e3f0;font-size:13px;text-align:center;line-height:1.5}
+  .imgclose{margin-top:2px;padding:9px 28px;border-radius:22px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font:inherit;font-size:14px;cursor:pointer}
+  #btnSaveImg{font-size:13px;padding-left:4px;padding-right:4px}
+
+  .print-area{display:none}
+
+  @media print{
+    body{background:#fff;padding:0}
+    body > *:not(.print-area){display:none!important}
+    .print-area{display:block;padding:0 6mm}
+    .print-area h1{font-size:16px;text-align:center;margin:0 0 6px}
+    .print-area .meta{font-size:12px;color:#444;margin-bottom:10px}
+    .print-area .pm{font-size:10px;color:#6b7684;margin-top:2px;line-height:1.35;font-weight:400}
+    .print-area table{width:100%;border-collapse:collapse;font-size:12px}
+    .print-area th,.print-area td{border:1px solid #bbb;padding:5px 6px;text-align:left}
+    .print-area th{background:#f2f2f2}
+    .print-area td.num{text-align:right;white-space:nowrap}
+    .print-area .sum{margin-top:8px;text-align:right;font-size:13px;font-weight:700}
+    .print-area .note{margin-top:10px;font-size:11px;color:#666;line-height:1.6}
+  }
+
+  /* ===== 微信内打开：底部工具条会压住合计栏，单独抬起来 ===== */
+  html.wx body{padding-bottom:158px}
+  html.wx .bar{bottom:calc(46px + env(safe-area-inset-bottom))}
+
+  /* ===== 微信打开引导层 ===== */
+  #wxTip{position:fixed;inset:0;z-index:90;background:rgba(8,16,28,.82);display:flex;align-items:center;justify-content:center;padding:0 22px}
+  #wxTip[hidden]{display:none}
+  #wxTip .wxt-arrow{
+    position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:5px;
+    font-size:13px;font-weight:700;color:#16202b;background:#ffd451;
+    border-radius:999px;padding:6px 12px;box-shadow:0 6px 18px rgba(0,0,0,.4);
+    letter-spacing:.5px;
+  }
+  #wxTip .wxt-arrow i{font-style:normal;font-size:16px;line-height:1}
+  #wxTip .wxt-card{
+    background:#fff;border-radius:16px;padding:20px 18px 16px;max-width:330px;width:100%;
+    box-shadow:0 18px 50px rgba(0,0,0,.45);text-align:left;
+  }
+  #wxTip .wxt-card h3{margin:0 0 10px;font-size:16px;color:#16202b}
+  #wxTip .wxt-card p{margin:0 0 8px;font-size:13px;line-height:1.75;color:#3a4756}
+  #wxTip .wxt-card ol{margin:2px 0 12px;padding-left:20px;font-size:13.5px;line-height:1.9;color:#16202b}
+  #wxTip .wxt-card b{color:#1668dc}
+  #wxTip .wxt-btn{
+    width:100%;padding:11px;border:0;border-radius:11px;font:inherit;font-size:14px;font-weight:600;
+    color:#fff;background:linear-gradient(135deg,#1668dc,#0ea5a5);cursor:pointer;
+  }
+  #wxTip .wxt-tip{margin:10px 0 0;font-size:11.5px;color:#8a97a6;text-align:center}
+  </style>
+</head>
+<body>
+
+<div id="jsWarn" style="margin:10px 12px;padding:11px 12px;border-radius:12px;background:#fff4f4;border:1px solid #f2c8c8;color:#b3261e;font:13px/1.7 -apple-system,'Microsoft YaHei',sans-serif">
+  <b>项目列表没有加载出来：页面脚本没有运行。</b><br>
+  如果你是在<b>微信里直接打开这个 html 文件</b>，微信是不运行本地文件脚本的，页面上只会剩下标题和空白。<br>
+  请这样打开：长按这个文件 → <b>用其他应用打开</b> → 选 <b>浏览器</b>（手机自带浏览器 / Chrome 均可），页面就会完整显示。
+</div>
+
+<header class="top">
+  <div class="ttl">120 急救费用计算器</div>
+  <div class="sub">院前急救转运计费 · 单价依据《120 急救收费项目汇总》</div>
+  <span class="ver" id="verDate">更新 2026.12.28</span>
+</header>
+
+<main class="layout">
+  <nav class="toc" id="toc">
+    <a href="#sec-info">转运信息</a>
+    <a href="#sec-base">基础费用</a>
+    <a href="#g-treat">给氧 · 监测</a>
+    <a href="#g-iv">输液 · 注射</a>
+    <a href="#g-res">抢救 · 呼吸</a>
+    <a href="#g-trauma">创伤处置</a>
+    <a href="#g-cath">置管 · 导尿</a>
+    <a href="#g-sup">耗材</a>
+    <a href="#sec-drug">药品</a>
+    <a href="#sec-other">其他费用</a>
+  </nav>
+
+  <div class="main-col">
+  <div class="hint">本页单价已按院内《120 急救收费项目汇总》表录入；物价调整、新增项目时请同步修改文件内 ITEMS / DRUGS 数据（每行一个对象，改价只改 price）。</div>
+
+  <section class="card" id="sec-info">
+    <h2>转运信息</h2>
+    <div class="field">
+      <label>患者姓名（选填，仅用于打印明细）</label>
+      <input id="patient" type="text" placeholder="如：张三">
+    </div>
+    <div class="field">
+      <label>计费范围</label>
+      <div class="seg" id="segMode">
+        <button type="button" data-mode="in" class="on">市内<span>超 5 公里，3 元/公里</span></button>
+        <button type="button" data-mode="out">市外<span>8 元/公里，按来回里程</span></button>
+      </div>
+    </div>
+    <div class="field">
+      <label>同车人数</label>
+      <div class="seg three" id="segShare">
+        <button type="button" data-share="1" class="on">1 人<span>单独一车</span></button>
+        <button type="button" data-share="2">2 人<span>车费·里程平分</span></button>
+        <button type="button" data-share="3">3 人<span>车费·里程平分</span></button>
+      </div>
+    </div>
+    <div class="two">
+      <div class="field">
+        <label>运送里程（单程，公里）</label>
+        <input id="km" type="number" min="0" step="0.1" value="0" inputmode="decimal">
+      </div>
+      <div class="field">
+        <label id="kmFeeLb">里程费（自动计算）</label>
+        <div class="ro" id="kmFee">¥0.00</div>
+      </div>
+    </div>
+    <p class="tip" id="kmTip">市内：救护车费已含 5 公里，超出部分按 3 元/公里加收。</p>
+  </section>
+
+  <section class="card" id="sec-base">
+    <h2>基础费用<span class="tag" id="tag-base"></span></h2>
+    <div class="list" id="list-base"></div>
+  </section>
+
+  <section class="card">
+    <h2>处置与操作</h2>
+    <div class="grp" id="g-treat">给氧 · 监测</div>
+    <div class="list" id="list-treat"></div>
+    <div class="grp" id="g-iv">输液 · 注射</div>
+    <div class="list" id="list-iv"></div>
+    <div class="grp" id="g-res">抢救 · 呼吸支持</div>
+    <div class="list" id="list-res"></div>
+    <div class="grp" id="g-trauma">创伤处置</div>
+    <div class="list" id="list-trauma"></div>
+    <div class="grp" id="g-cath">置管 · 导尿</div>
+    <div class="list" id="list-cath"></div>
+    <div class="grp" id="g-sup">耗材</div>
+    <div class="list" id="list-sup"></div>
+  </section>
+
+  <section class="card" id="sec-drug">
+    <h2>药品<span class="tag" id="tag-drug"></span></h2>
+    <div class="search">
+      <span>🔍</span>
+      <input id="q" type="search" placeholder="搜索药名，如 肾上腺素 / 甘露醇">
+    </div>
+    <div class="list" id="list-drug"></div>
+  </section>
+
+  <section class="card" id="sec-other">
+    <h2>其他费用<span class="tag" id="tag-other"></span></h2>
+    <p class="tip" style="margin:0 0 10px">表外的耗材、代购药品、特殊材料等，按实际发生录入名称、单价与数量。</p>
+    <div id="other-list"></div>
+    <button class="add-btn" id="btnAddOther" type="button">＋ 添加其他费用</button>
+  </section>
+  </div>
+</main>
+
+<div class="bar">
+  <div class="bar-in">
+    <div>
+      <div class="lb">合计</div>
+      <div class="amt"><span id="total">0.00</span><small>元</small></div>
+    </div>
+    <div class="lv"></div>
+    <button class="btn-main" id="btnView">明细<span class="badge" id="cnt">（0）</span></button>
+  </div>
+</div>
+
+<div class="mask" id="mask"></div>
+<div class="sheet" id="sheet">
+  <div class="sheet-hd">
+    <b>费用明细</b>
+    <button class="close" id="btnClose">关闭</button>
+  </div>
+  <div class="sheet-body" id="sheetBody"><div class="empty">尚未选择项目</div></div>
+  <div class="sheet-total">合计 <span id="sheetTotal">¥0.00</span></div>
+  <div class="sheet-btns">
+    <button id="btnReset" class="danger">重置</button>
+    <button id="btnCopy">复制明细</button>
+    <button id="btnPrint" class="primary">打印</button>
+    <button id="btnSaveImg">保存图片</button>
+  </div>
+</div>
+
+<div class="print-area" id="printArea"></div>
+<div class="imgmask" id="imgMask" hidden>
+  <div class="imgwrap"><img id="imgOut" alt="120 费用明细"></div>
+  <div class="imgtip">长按图片 → 保存到相册</div>
+  <button class="imgclose" id="imgClose" type="button">关闭</button>
+</div>
+
+<script>
+/* ===================== 项目库（单价来源于 120急救收费项目汇总.xlsx） ===================== */
+const ITEMS = [
+  /* —— 基础费用 —— */
+  {id:'reg',  cat:'base', name:'挂号费', price:0.8, unit:'次', note:'每人 1 次'},
+  {id:'pre',  cat:'base', name:'院前急救费', price:135, unit:'次'},
+  {id:'car',  cat:'base', name:'救护车费', price:50,  unit:'次', note:'含 5 公里'},
+  {id:'nur',  cat:'base', name:'特殊疾病护理', price:50, unit:'次'},
+
+  /* —— 给氧 · 监测 —— */
+  {id:'o2n',   cat:'treat', name:'鼻氧管吸氧', price:10.83, unit:'次', note:'氧水 + 一次性鼻氧管'},
+  {id:'o2m',   cat:'treat', name:'面罩吸氧', price:16, unit:'次', note:'氧水 + 一次性吸氧面罩'},
+  {id:'ecg12', cat:'treat', name:'心电图（12 导）', price:43, unit:'次'},
+  {id:'ecg18', cat:'treat', name:'心电图（18 导）', price:50, unit:'次'},
+  {id:'bg',    cat:'treat', name:'测血糖', price:11.2, unit:'次', note:'血糖试纸 + 床边血糖仪检测'},
+  {id:'suck',  cat:'treat', name:'吸痰', price:22, unit:'次', note:'吸痰护理 + 负压吸引器 + 吸痰管'},
+  {id:'suckx', cat:'treat', name:'吸痰加收', price:5.5, unit:'次', note:'每多一次加收（吸痰管 + 吸痰护理）'},
+
+  /* —— 输液 · 注射 —— */
+  {id:'iv1',   cat:'iv', name:'静脉输液（头皮针）', price:9.16, unit:'次', note:'含一次性使用输液器'},
+  {id:'iv2',   cat:'iv', name:'静脉输液（留置针）', price:37.38, unit:'次', note:'含密闭式静脉留置针套装'},
+  {id:'ivadd', cat:'iv', name:'输液加组', price:2, unit:'组', note:'每增加一组加收'},
+  {id:'im',    cat:'iv', name:'肌肉注射', price:3.24, unit:'次', note:'含注射器'},
+  {id:'ivp',   cat:'iv', name:'静脉推注', price:5.24, unit:'次', note:'含注射器'},
+  {id:'pump',  cat:'iv', name:'泵推', price:12.86, unit:'次'},
+  {id:'pumps', cat:'iv', name:'泵推（避光）', price:22.96, unit:'次'},
+  {id:'pumpx', cat:'iv', name:'泵推加收', price:2, unit:'小时', note:'输液泵超过 1 小时加收'},
+
+  /* —— 抢救 · 呼吸支持 —— */
+  {id:'cpr',    cat:'res', name:'心肺复苏', price:208.8, unit:'次', note:'心肺复苏术 + 危急加收'},
+  {id:'defib',  cat:'res', name:'除颤', price:152, unit:'次', note:'心脏除颤术 + 体外自动除颤'},
+  {id:'defibx', cat:'res', name:'除颤加收', price:75, unit:'次', note:'按实际加收次数手动录入'},
+  {id:'intub',  cat:'res', name:'气管插管', price:317.6, unit:'次', note:'特殊方法气管插管术 + 危急加收 + 气管插管护理'},
+  {id:'vent',   cat:'res', name:'呼吸机转运', price:163, unit:'次'},
+  {id:'venth',  cat:'res', name:'呼吸机转运超 1 小时加收', price:20, unit:'小时'},
+
+  /* —— 创伤处置 —— */
+  {id:'splint',  cat:'trauma', name:'夹板固定（含小夹板调整）', price:214, unit:'次'},
+  {id:'collar',  cat:'trauma', name:'颈托', price:206, unit:'次'},
+  {id:'dressXL', cat:'trauma', name:'特大换药（外伤）', price:50, unit:'次'},
+  {id:'dressL',  cat:'trauma', name:'大换药（外伤）', price:30, unit:'次'},
+  {id:'dressM',  cat:'trauma', name:'中换药（外伤）', price:15, unit:'次'},
+
+  /* —— 置管 · 导尿 —— */
+  {id:'ucath', cat:'cath', name:'导尿', price:63, unit:'次', note:'一次性导尿 + 引流袋 + 导尿包 + 引流管冲洗'},
+  {id:'drain', cat:'cath', name:'引流管护理', price:7, unit:'日·每部位'},
+
+  /* —— 耗材 —— */
+  {id:'sy1',   cat:'sup', name:'注射器 1 / 2 / 5ml', price:0.24, unit:'支'},
+  {id:'sy10',  cat:'sup', name:'注射器 10ml', price:0.4, unit:'支'},
+  {id:'sy20',  cat:'sup', name:'注射器 20ml', price:0.5, unit:'支'},
+  {id:'sy50',  cat:'sup', name:'注射器 50ml', price:0.98, unit:'支'},
+  {id:'sy50s', cat:'sup', name:'注射器 50ml（避光）', price:7.4, unit:'支'}
+];
+
+/* —— 药品 —— */
+const DRUGS = [
+  {id:'d01', name:'0.9% NS 50ml', price:5.78},
+  {id:'d02', name:'0.9% NS 100ml', price:6.06},
+  {id:'d03', name:'0.9% NS 250ml', price:6.54},
+  {id:'d04', name:'0.9% NS 500ml', price:6.6},
+  {id:'d05', name:'5% GS 250ml', price:6.6},
+  {id:'d06', name:'5% GS 500ml', price:6.6},
+  {id:'d07', name:'5% GNS 500ml', price:6.6},
+  {id:'d08', name:'乳酸钠林格液', price:1.63},
+  {id:'d09', name:'15% KCL 1.5g', price:0.16},
+  {id:'d10', name:'50% GS', price:1},
+  {id:'d11', name:'甘露醇', price:5.5},
+  {id:'d12', name:'硝苯地平片', price:3},
+  {id:'d13', name:'硝酸甘油片', price:17},
+  {id:'d14', name:'葡萄糖酸钙注射液 1g/10ml', price:0.64},
+  {id:'d15', name:'心梗急救包', price:36.98},
+  {id:'d16', name:'盐酸肾上腺素 1mg/1ml', price:0.47},
+  {id:'d17', name:'去甲肾上腺素 2mg/1ml', price:0.93},
+  {id:'d18', name:'异丙肾上腺素 1mg/2ml', price:30.39},
+  {id:'d19', name:'多巴胺注射液 100mg/5ml', price:2.97},
+  {id:'d20', name:'硝酸甘油注射液 5mg/1ml', price:9.06},
+  {id:'d21', name:'地塞米松注射液 5mg/1ml', price:0.45},
+  {id:'d22', name:'纳洛酮注射液 2mg/2ml', price:1.37},
+  {id:'d23', name:'尼可刹米注射液 0.375g/1.5ml', price:5.44},
+  {id:'d24', name:'异丙嗪注射液 50mg/2ml', price:2.5},
+  {id:'d25', name:'去乙酰毛花苷注射液 0.4g/2ml', price:37},
+  {id:'d26', name:'阿托品注射液 0.5mg/1ml', price:0.57},
+  {id:'d27', name:'地西泮注射液 10mg/2ml', price:7.98},
+  {id:'d28', name:'呋塞米注射液 20mg/2ml', price:2.31},
+  {id:'d29', name:'甲氧氯普胺注射液 10mg/1ml', price:0.67},
+  {id:'d30', name:'硫酸镁注射液 1g/2ml', price:0.86},
+  {id:'d31', name:'乌拉地尔', price:6.07},
+  {id:'d32', name:'酒石酸美托洛尔', price:3.15}
+].map(function(d){ d.cat = 'drug'; d.unit = '支'; return d; });
+
+const ALL = ITEMS.concat(DRUGS);
+const BY_ID = {};
+ALL.forEach(i => BY_ID[i.id] = i);
+
+/* ===================== 状态 ===================== */
+const DEFAULT = {patient:'', mode:'in', km:0, share:1, c:{reg:1, pre:1, car:1}, custom:[]};
+let state = load() || JSON.parse(JSON.stringify(DEFAULT));
+if(!Array.isArray(state.custom)) state.custom = [];
+if(!state.c) state.c = {};
+if(state.c.reg === undefined) state.c.reg = 1;   /* 老存档没有挂号费，补默认 1 */
+/* 每人一份的基础项：挂号费、院前急救费——随同车人数自动按人数计；救护车费仍按人平分 */
+const PER_HEAD = ['reg','pre','nur'];
+/* 同车人数：1 = 单独一车；2/3 = 多人同车，救护车费与里程费按人平分 */
+function shareN(){
+  const n = parseInt(state.share) || 1;
+  return Math.max(1, Math.min(3, n));
+}
+
+const $ = s => document.querySelector(s);
+const money = n => n.toFixed(2);
+/* 手写补零：老安卓微信内核没有 String.padStart */
+function pad2(n){ var t = String(n); return t.length < 2 ? '0' + t : t; }
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+function kmInfo(){
+  const km = state.km || 0;
+  if(state.mode === 'out'){
+    const fee = round2(km * 2 * 8);
+    return {
+      fee,
+      desc: km > 0 ? `市外 ${km}km × 2（来回）× 8 元 = ${money(fee)} 元` : '市外按来回里程 8 元/公里计费'
+    };
+  }
+  const extra = Math.max(0, km - 5);
+  const fee = round2(extra * 3);
+  return {
+    fee,
+    desc: km > 0
+      ? `市内 ${km}km，扣除 5km 后超出 ${extra.toFixed(1)}km × 3 元 = ${money(fee)} 元`
+      : '市内：救护车费已含 5 公里，超出部分按 3 元/公里加收。'
+  };
+}
+const round2 = n => Math.round(n * 100) / 100;
+
+function qtyOf(item){
+  return state.c[item.id] || 0;
+}
+
+/* ===================== 渲染列表 ===================== */
+function rowHTML(item){
+  const q = qtyOf(item);
+  const sp = shareN();
+  const shareTip = (item.id === 'car' && sp > 1)
+    ? ` · 人均 ¥${money(round2(item.price / sp))}`
+    : '';
+  return `<div class="row${q > 0 ? ' on' : ''}" data-row="${item.id}" data-id="${item.id}">
+    <div class="info"><div class="nm">${item.name}</div>
+      <div class="sub">¥${money(item.price)}/${item.unit}${item.note ? ' · ' + item.note : ''}${shareTip}</div></div>
+    <div class="stp">
+      <button type="button" class="mi">−</button>
+      <span class="qn">${q}</span>
+      <button type="button" class="pl">＋</button>
+    </div>
+  </div>`;
+}
+
+function build(){
+  ['base','treat','iv','res','trauma','cath','sup'].forEach(cat => {
+    const box = document.getElementById('list-' + cat);
+    box.innerHTML = ALL.filter(i => i.cat === cat).map(rowHTML).join('');
+  });
+  renderDrugs();
+}
+
+function renderDrugs(){
+  const q = ($('#q').value || '').trim().toLowerCase();
+  const list = DRUGS.filter(function(d){ return !q || d.name.toLowerCase().indexOf(q) >= 0; });
+  $('#list-drug').innerHTML = list.length
+    ? list.map(rowHTML).join('')
+    : '<div class="empty">没有匹配的药品</div>';
+}
+
+/* ===================== 计算 ===================== */
+function calc(){
+  const lines = [];
+  let total = 0;
+  const push = (name, note, amt, memo) => { lines.push({name, memo: memo || '', note, amt:round2(amt)}); total += round2(amt); };
+  const sp = shareN();
+
+  const base = ALL.filter(i => i.cat === 'base');
+  base.forEach(it => {
+    const q = qtyOf(it);
+    if(q <= 0) return;
+    /* 多人同车：救护车费按人平分，其余基础项目不变 */
+    if(sp > 1 && it.id === 'car'){
+      push(it.name, `${q} ${it.unit} × ¥${money(it.price)} ÷ ${sp} 人`, round2(it.price * q / sp),
+        (it.note ? it.note + ' · ' : '') + `${sp} 人同车平分`);
+    } else {
+      const memo = [it.note, (sp > 1 && PER_HEAD.indexOf(it.id) >= 0) ? `按 ${sp} 人每人一份` : ''].filter(Boolean).join(' · ');
+      push(it.name, `${q} ${it.unit} × ¥${money(it.price)}`, it.price * q, memo);
+    }
+  });
+
+  const ki = kmInfo();
+  if(ki.fee > 0){
+    const label = state.mode === 'out' ? '救护车里程费（市外）' : '救护车里程费（市内超 5 公里）';
+    if(sp > 1){
+      push(label, ki.desc + ` ÷ ${sp} 人`, round2(ki.fee / sp), `${sp} 人同车平分`);
+    } else {
+      push(label, ki.desc, ki.fee);
+    }
+  }
+
+  ['treat','iv','res','trauma','cath','sup','drug'].forEach(cat => {
+    ALL.filter(i => i.cat === cat).forEach(it => {
+      const q = qtyOf(it);
+      if(q > 0) push(it.name, `${q} ${it.unit} × ¥${money(it.price)}`, it.price * q, it.note);
+    });
+  });
+
+  // 其他费用（手动录入）
+  (state.custom || []).forEach(c => {
+    const name = (c.name || '').trim();
+    const price = +c.price || 0;
+    const qty = Math.max(1, parseInt(c.qty) || 1);
+    if(!name && price <= 0) return;
+    push(name || '其他费用', `${qty} 项 × ¥${money(price)}`, price * qty);
+  });
+
+  return {lines, total:round2(total)};
+}
+
+/* ===================== 其他费用 ===================== */
+function renderOther(){
+  const box = document.getElementById('other-list');
+  const list = state.custom || [];
+  if(!list.length){
+    box.innerHTML = '<div class="empty" style="padding:10px 0 4px">暂未录入</div>';
+    $('#tag-other').textContent = '';
+    return;
+  }
+  box.innerHTML = list.map((c, i) => `
+    <div class="orow" data-i="${i}">
+      <div class="r1">
+        <input class="oname" type="text" placeholder="项目名称，如 一次性中单" value="${esc(c.name)}">
+        <button class="odel" type="button">删除</button>
+      </div>
+      <div class="r2">
+        <span>单价</span>
+        <input class="oprice" type="number" min="0" step="0.01" placeholder="0.00" value="${c.price ? c.price : ''}">
+        <span>数量</span>
+        <input class="onum" type="number" min="1" step="1" value="${c.qty || 1}">
+        <span class="osub">¥${money((+c.price || 0) * (+c.qty || 1))}</span>
+      </div>
+    </div>`).join('');
+  $('#tag-other').textContent = `已录入 ${list.length} 项`;
+}
+
+/* ===================== 更新界面 ===================== */
+function update(){
+  const {lines, total} = calc();
+
+  ALL.forEach(it => {
+    const row = document.querySelector(`[data-row="${it.id}"]`);
+    if(!row) return;
+    const q = qtyOf(it);
+    row.classList.toggle('on', q > 0);
+    const qn = row.querySelector('.qn');
+    if(qn) qn.textContent = q;
+  });
+
+  const ki = kmInfo();
+  const sp = shareN();
+  $('#kmFeeLb').textContent = sp > 1 ? '里程费（人均，自动计算）' : '里程费（自动计算）';
+  $('#kmFee').textContent = '¥' + money(round2(ki.fee / sp));
+  $('#kmTip').textContent = sp > 1
+    ? `总里程费 ¥${money(ki.fee)}，同车 ${sp} 人，人均 ¥${money(round2(ki.fee / sp))}；救护车费同样按 ${sp} 人平分，其他项目不变。`
+    : ki.desc;
+
+  $('#total').textContent = money(total);
+  $('#cnt').textContent = '（' + lines.length + '）';
+
+  let baseSum = 0;
+  ALL.filter(i => i.cat === 'base').forEach(it => {
+    const q = qtyOf(it); if(q <= 0) return;
+    baseSum += (sp > 1 && it.id === 'car') ? round2(it.price * q / sp) : it.price * q;
+  });
+  $('#tag-base').textContent = baseSum > 0
+    ? `小计 ¥${money(round2(baseSum))}` + (sp > 1 ? ` · 人均 ¥${money(round2(baseSum / sp))}` : '')
+    : '';
+
+  const drugCount = DRUGS.filter(d => (state.c[d.id] || 0) > 0).length;
+  $('#tag-drug').textContent = drugCount ? `已选 ${drugCount} 项` : '';
+
+  renderSheet(lines, total);
+  save();
+}
+
+function renderSheet(lines, total){
+  const body = $('#sheetBody');
+  if(!lines.length){
+    body.innerHTML = '<div class="empty">尚未选择项目</div>';
+  } else {
+    body.innerHTML = lines.map(l =>
+      `<div class="sl"><div class="info"><div class="nm">${l.name}</div><div class="ds">${l.note}</div></div>
+       <div class="am">¥${money(l.amt)}</div></div>`
+    ).join('');
+  }
+  $('#sheetTotal').textContent = '¥' + money(total);
+}
+
+function summaryText(){
+  const {lines, total} = calc();
+  let t = '120 急救转运费用明细\n';
+  if(state.patient.trim()) t += '患者：' + state.patient.trim() + '\n';
+  t += '计费范围：' + (state.mode === 'out' ? '市外（8 元/公里·来回）' : '市内（超 5 公里 3 元/公里）') + '\n';
+  if(shareN() > 1) t += '同车：' + shareN() + ' 人（救护车费、里程费按人平分）\n';
+  t += '————————————\n';
+  lines.forEach((l, i) => { t += `${i + 1}. ${l.name}（${l.note}） ¥${money(l.amt)}\n`; });
+  t += '————————————\n合计：¥' + money(total) + ' 元\n';
+  return t;
+}
+
+/* ===================== 事件 ===================== */
+document.addEventListener('click', e => {
+  const seg = e.target.closest('#segMode button');
+  if(seg){
+    state.mode = seg.dataset.mode;
+    document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b === seg));
+    update();
+    return;
+  }
+  const segS = e.target.closest('#segShare button');
+  if(segS){
+    state.share = Math.max(1, Math.min(3, parseInt(segS.dataset.share) || 1));
+    const nHead = shareN();
+    PER_HEAD.forEach(id => { if((state.c[id] || 0) > 0) state.c[id] = nHead; });
+    document.querySelectorAll('#segShare button').forEach(b => b.classList.toggle('on', b === segS));
+    build();          /* 救护车费单价提示需按人数刷新 */
+    update();
+    return;
+  }
+  const row = e.target.closest('.row');
+  if(row && row.dataset.id){
+    const id = row.dataset.id;
+    const isMinus = e.target.classList.contains('mi');
+    const isPlus = e.target.classList.contains('pl');
+    const cur = state.c[id] || 0;
+    let next = cur;
+    if(isMinus) next = Math.max(0, cur - 1);
+    else if(isPlus) next = cur + 1;
+    else next = cur > 0 ? cur + 1 : 1;   // 点整行：未选则选 1，已选则 +1
+    state.c[id] = next;
+    update();
+  }
+});
+
+$('#patient').addEventListener('input', e => { state.patient = e.target.value; update(); });
+$('#km').addEventListener('input', e => { state.km = Math.max(0, parseFloat(e.target.value) || 0); update(); });
+$('#q').addEventListener('input', renderDrugs);
+
+/* —— 其他费用 —— */
+$('#btnAddOther').addEventListener('click', () => {
+  state.custom.push({name:'', price:0, qty:1});
+  renderOther(); update();
+  const inputs = document.querySelectorAll('#other-list .oname');
+  const last = inputs[inputs.length - 1];
+  if(last) last.focus();
+});
+
+$('#other-list').addEventListener('input', e => {
+  const row = e.target.closest('.orow');
+  if(!row) return;
+  const c = state.custom[+row.dataset.i];
+  if(!c) return;
+  if(e.target.classList.contains('oname')) c.name = e.target.value;
+  else if(e.target.classList.contains('oprice')) c.price = parseFloat(e.target.value) || 0;
+  else if(e.target.classList.contains('onum')) c.qty = Math.max(1, parseInt(e.target.value) || 1);
+  else return;
+  row.querySelector('.osub').textContent = '¥' + money((+c.price || 0) * (+c.qty || 1));
+  update();
+});
+
+$('#other-list').addEventListener('click', e => {
+  if(!e.target.classList.contains('odel')) return;
+  const row = e.target.closest('.orow');
+  if(!row) return;
+  state.custom.splice(+row.dataset.i, 1);
+  renderOther(); update();
+});
+
+$('#btnView').addEventListener('click', () => {
+  $('#mask').classList.add('on'); $('#sheet').classList.add('on');
+  document.body.classList.add('lock');
+});
+const closeSheet = () => {
+  $('#mask').classList.remove('on'); $('#sheet').classList.remove('on');
+  document.body.classList.remove('lock');
+};
+$('#btnClose').addEventListener('click', closeSheet);
+$('#mask').addEventListener('click', closeSheet);
+
+$('#btnReset').addEventListener('click', () => {
+  if(!confirm('清空所有已选项目并恢复默认？')) return;
+  state = JSON.parse(JSON.stringify(DEFAULT));
+  syncInputs(); renderOther(); update(); closeSheet();
+});
+
+$('#btnCopy').addEventListener('click', async () => {
+  const text = summaryText();
+  try{
+    await navigator.clipboard.writeText(text);
+    alert('明细已复制到剪贴板');
+  }catch(err){
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+    alert('明细已复制到剪贴板');
+  }
+});
+
+function buildPrintHTML(){
+  const {lines, total} = calc();
+  const d = new Date();
+  const stamp = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  $('#printArea').innerHTML = `
+    <h1>120 急救转运费用明细</h1>
+    <div class="meta">
+      患者：${state.patient.trim() || '__________'} &nbsp;&nbsp; 计费范围：${state.mode === 'out' ? '市外（8 元/公里·来回）' : '市内（超 5 公里 3 元/公里）'}
+      &nbsp;&nbsp; 里程：${state.km || 0} 公里${shareN() > 1 ? ` &nbsp;&nbsp; 同车：${shareN()} 人（救护车费、里程费按人平分）` : ''} &nbsp;&nbsp; 打印时间：${stamp}
+    </div>
+    <table>
+      <thead><tr><th style="width:38px">序号</th><th>项目</th><th style="width:150px">数量 / 单价</th><th style="width:80px">金额（元）</th></tr></thead>
+      <tbody>
+        ${lines.map((l, i) => `<tr><td>${i + 1}</td><td>${l.name}${l.memo ? '<div class="pm">' + l.memo + '</div>' : ''}</td><td>${l.note}</td><td class="num">${money(l.amt)}</td></tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="sum">合计：¥${money(total)} 元</div>
+    <div class="note">单价依据院内《120 急救收费项目汇总》执行，如遇物价调整以现行文件为准。本单为费用测算清单，正式收费以收费票据为准。</div>
+    <div class="meta" style="margin-top:26px">出诊人员签字：__________________ &nbsp;&nbsp;&nbsp; 患者/家属签字：__________________</div>
+  `;
+}
+
+$('#btnPrint').addEventListener('click', () => {
+  buildPrintHTML();
+  window.print();
+});
+/* —— 保存为图片 —— */
+function buildBillCanvas(){
+  const {lines, total} = calc();
+  const d = new Date();
+  const p2 = n => pad2(n);
+  const stamp = `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  const F = '"SimSun","Songti SC","Microsoft YaHei",serif';
+  const W = 1240, M = 60, TW = W - M * 2;
+  const C1 = 88, C3 = 300, C4 = 200, C2 = TW - C1 - C3 - C4;
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const wrap = (txt, font, maxW) => {
+    if(!txt) return [];
+    ctx.font = font;
+    const out = []; let cur = '';
+    for(const ch of String(txt)){
+      if(!cur){ cur = ch; continue; }
+      if(ctx.measureText(cur + ch).width > maxW){ out.push(cur); cur = ch; } else { cur += ch; }
+    }
+    if(cur) out.push(cur);
+    const PUN = '。，、；：？！）】》」』%、·…';
+    for(let k = 1; k < out.length; k++){
+      while(out[k] && PUN.indexOf(out[k][0]) >= 0){ out[k-1] += out[k][0]; out[k] = out[k].slice(1); }
+      if(!out[k]){ out.splice(k, 1); k--; }
+    }
+    return out;
+  };
+  const metaA = '患者：' + (String(state.patient || '').trim() || '____________')
+    + '　　计费范围：' + (state.mode === 'out' ? '市外（8 元/公里·来回）' : '市内（超 5 公里 3 元/公里）');
+  const metaB = '里程：' + (state.km || 0) + ' 公里' + (shareN() > 1 ? `　　同车：${shareN()} 人（救护车费、里程费按人平分）` : '') + '　　打印时间：' + stamp;
+  const noteText = '单价依据院内《120 急救收费项目汇总》执行，如遇物价调整以现行文件为准。本单为费用测算清单，正式收费以收费票据为准。';
+  const metaLines = wrap(metaA, '22px ' + F, TW).concat(wrap(metaB, '22px ' + F, TW));
+  const noteLines = wrap(noteText, '20px ' + F, TW);
+  const rows = lines.map(l => ({
+    nm: wrap(l.name, '23px ' + F, C2 - 24),
+    mp: wrap(l.memo || '', '20px ' + F, C2 - 24),
+    ds: wrap(l.note, '21px ' + F, C3 - 22),
+    amt: money(l.amt)
+  }));
+  const rowH = r => Math.max(56, 20 + Math.max(r.nm.length * 32 + r.mp.length * 26, r.ds.length * 29));
+  let H = 70 + 50 + 26 + metaLines.length * 32 + 22 + 56;
+  rows.forEach(r => { H += rowH(r); });
+  H += 14 + 34 + 14 + noteLines.length * 28 + 34 + 28 + 50;
+  c.width = W; c.height = Math.round(H);
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, c.height);
+  let y = 70;
+  ctx.fillStyle = '#111111'; ctx.font = 'bold 40px ' + F;
+  const tW = ctx.measureText('120 急救转运费用明细').width;
+  ctx.fillText('120 急救转运费用明细', (W - tW) / 2, y);
+  y += 50 + 26;
+  ctx.fillStyle = '#333333'; ctx.font = '22px ' + F;
+  metaLines.forEach(s => { ctx.fillText(s, M, y); y += 32; });
+  y += 22;
+  const x0 = M, x1 = M + C1, x2 = x1 + C2, x3 = x2 + C3, x4 = x0 + TW;
+  const tTop = y;
+  ctx.fillStyle = '#f4f7fb'; ctx.fillRect(x0, y, TW, 56);
+  ctx.fillStyle = '#111111'; ctx.font = 'bold 22px ' + F;
+  const cell = (txt, x, w, align) => {
+    const tw = ctx.measureText(txt).width;
+    const px = align === 'center' ? x + (w - tw) / 2 : x + 12;
+    ctx.fillText(txt, px, y + 17);
+  };
+  cell('序号', x0, C1, 'center');
+  cell('项目', x1, C2, 'left');
+  cell('数量 / 单价', x2, C3, 'left');
+  cell('金额（元）', x3, C4, 'center');
+  y += 56;
+  rows.forEach((r, i) => {
+    const h = rowH(r);
+    ctx.strokeStyle = '#a9b4c0'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x0, y + h - 0.5); ctx.lineTo(x4, y + h - 0.5); ctx.stroke();
+    ctx.fillStyle = '#111111'; ctx.font = '22px ' + F;
+    const ix = String(i + 1);
+    ctx.fillText(ix, x0 + (C1 - ctx.measureText(ix).width) / 2, y + 17);
+    let ny = y + 16;
+    ctx.font = '23px ' + F;
+    r.nm.forEach(s => { ctx.fillText(s, x1 + 12, ny); ny += 32; });
+    ctx.fillStyle = '#6b7684'; ctx.font = '20px ' + F;
+    r.mp.forEach(s => { ctx.fillText(s, x1 + 12, ny + 1); ny += 26; });
+    let my = y + 16;
+    ctx.fillStyle = '#333333'; ctx.font = '21px ' + F;
+    r.ds.forEach(s => { ctx.fillText(s, x2 + 10, my); my += 29; });
+    ctx.fillStyle = '#111111'; ctx.font = '23px ' + F;
+    const at = '¥' + r.amt;
+    ctx.fillText(at, x3 + C4 - 14 - ctx.measureText(at).width, y + 17);
+    y += h;
+  });
+  ctx.strokeStyle = '#444444'; ctx.lineWidth = 1.4;
+  ctx.strokeRect(x0 + 0.5, tTop + 0.5, TW - 1, y - tTop - 1);
+  [x1, x2, x3].forEach(x => { ctx.beginPath(); ctx.moveTo(x + 0.5, tTop); ctx.lineTo(x + 0.5, y); ctx.stroke(); });
+  y += 14;
+  ctx.fillStyle = '#111111'; ctx.font = 'bold 24px ' + F;
+  const tt = '合计：¥' + money(total) + ' 元';
+  ctx.fillText(tt, x4 - ctx.measureText(tt).width, y);
+  y += 34 + 14;
+  ctx.fillStyle = '#666666'; ctx.font = '20px ' + F;
+  noteLines.forEach(s => { ctx.fillText(s, M, y); y += 28; });
+  y += 34;
+  ctx.fillStyle = '#222222'; ctx.font = '21px ' + F;
+  ctx.fillText('出诊人员签字：__________________', M, y);
+  ctx.fillText('患者/家属签字：__________________', M + TW / 2, y);
+  return c;
+}
+
+$('#btnSaveImg').addEventListener('click', () => {
+  try{
+    const c = buildBillCanvas();
+    $('#imgOut').src = c.toDataURL('image/png');
+    $('#imgMask').hidden = false;
+  }catch(err){
+    alert('生成图片失败：' + err.message);
+  }
+});
+$('#imgClose').addEventListener('click', () => { $('#imgMask').hidden = true; });
+$('#imgMask').addEventListener('click', e => { if(e.target.id === 'imgMask') $('#imgMask').hidden = true; });
+
+/* ===================== 本地保存 ===================== */
+function save(){
+  try{ localStorage.setItem('em120-v2', JSON.stringify(state)); }catch(e){}
+}
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem('em120-v2'));
+    if(s && s.c) return s;
+  }catch(e){}
+  return null;
+}
+
+function syncInputs(){
+  $('#patient').value = state.patient || '';
+  $('#km').value = state.km || 0;
+  document.querySelectorAll('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.mode === state.mode));
+  document.querySelectorAll('#segShare button').forEach(b => b.classList.toggle('on', (parseInt(b.dataset.share) || 1) === shareN()));
+}
+
+/* ===================== 目录联动 ===================== */
+const tocLinks = Array.prototype.slice.call(document.querySelectorAll('#toc a'));
+const tocTargets = tocLinks.map(a => document.querySelector(a.getAttribute('href')));
+const hdrEl = document.querySelector('header.top');
+
+function setHdr(){
+  const h = hdrEl ? hdrEl.offsetHeight : 66;
+  document.documentElement.style.setProperty('--hdr', h + 'px');
+}
+
+function spy(){
+  const off = (hdrEl ? hdrEl.offsetHeight : 66) + 70;
+  const y = window.scrollY + off;
+  let idx = 0;
+  tocTargets.forEach((t, i) => {
+    if(t && t.getBoundingClientRect().top + window.scrollY <= y) idx = i;
+  });
+  tocLinks.forEach((a, i) => a.classList.toggle('on', i === idx));
+}
+window.addEventListener('scroll', spy, {passive:true});
+window.addEventListener('resize', () => { setHdr(); spy(); });
+
+/* 窄屏：点击后把当前胶囊滚进可视区 */
+tocLinks.forEach(a => a.addEventListener('click', () => {
+  const box = document.getElementById('toc');
+  if(getComputedStyle(box).display !== 'flex') return;
+  const r = a.getBoundingClientRect(), c = box.getBoundingClientRect();
+  if(r.left < c.left + 12) box.scrollLeft += r.left - c.left - 12;
+  else if(r.right > c.right - 12) box.scrollLeft += r.right - c.right + 12;
+}));
+
+/* ===================== 启动 ===================== */
+try{
+  setHdr();
+  syncInputs();
+  build();
+  renderOther();
+  update();
+  spy();
+  var jw = document.getElementById('jsWarn');
+  if(jw) jw.style.display = 'none';   /* 脚本正常跑完，撤掉兜底提示 */
+}catch(err){
+  var je = document.getElementById('jsWarn');
+  if(je){
+    je.style.display = 'block';
+    je.innerHTML = '<b>页面脚本出错</b>：' + (err && err.message ? err.message : '未知错误')
+      + '<br>请点右上角 ··· 选择“在浏览器打开”，或把这段文字发给管理员。';
+  }
+  throw err;
+}
+window.addEventListener('load', () => { setHdr(); spy(); });
+
+/* 更新日期：优先读取文件的最后修改时间，取不到则保留 HTML 里的静态值 */
+(function(){
+  const el = document.getElementById('verDate');
+  if(!el) return;
+  const d = new Date(document.lastModified);
+  if(isNaN(d.getTime()) || d.getFullYear() < 2000) return;
+  const p = n => pad2(n);
+  el.textContent = '更新 ' + d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate());
+  el.title = '文件最后修改：' + d.toLocaleString('zh-CN');
+})();
+</script>
+
+<div id="wxTip" hidden>
+  <div class="wxt-arrow">点这里<i>↗</i></div>
+  <div class="wxt-card">
+    <h3>微信内打开会显示不全</h3>
+    <p>微信自带浏览器会压住页面底部，也不支持横向完整显示。换成系统浏览器打开就正常了，不用重新登录。</p>
+    <ol>
+      <li>点右上角 <b>···</b></li>
+      <li>选 <b>在浏览器打开</b></li>
+    </ol>
+    <button class="wxt-btn" id="wxtClose" type="button">我知道了</button>
+    <p class="wxt-tip">同一天内只提示一次</p>
+  </div>
+</div>
+
+<script>
+/* ===================== 微信环境适配 ===================== */
+(function(){
+  var ua = navigator.userAgent || '';
+  var isWx = /MicroMessenger/i.test(ua);
+  /* 微信内：给 html 打标记，底部合计栏上移，避开微信自己的工具条 */
+  if(isWx) document.documentElement.className += (document.documentElement.className ? ' ' : '') + 'wx';
+
+  var box = document.getElementById('wxTip');
+  if(!box) return;
+  var force = /[?&]wxtest=1/.test(location.search);
+  if(!isWx && !force) return;
+
+  var today = (function(){
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  })();
+  if(!force){
+    try{ if(localStorage.getItem('wxTipDate') === today) return; }catch(e){}
+  }
+  box.hidden = false;
+
+  var btn = document.getElementById('wxtClose');
+  if(btn) btn.addEventListener('click', function(){
+    box.hidden = true;
+    try{ localStorage.setItem('wxTipDate', today); }catch(e){}
+  });
+})();
+</script>
+</body>
+</html>
