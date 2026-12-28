@@ -21,14 +21,14 @@ jobs:
       - name: Fetch calculator page
         run: curl -fsSL -o index.html "$SRC"
         env:
-          SRC: https://aka.doubaocdn.com/s/Tulbc2vX8K
+          SRC: https://aka.doubaocdn.com/s/hyclFsFaLT
 
       - name: Sanity check
         run: |
           ls -l index.html
           head -c 60 index.html
           echo
-          grep -c '里程费平分' index.html || true
+          grep -c '送我院单程计费' index.html || true
 
       - name: Disable Jekyll
         run: touch .nojekyll
@@ -38,5 +38,5 @@ jobs:
           git config user.name  "em120-bot"
           git config user.email "em120-bot@users.noreply.github.com"
           git add index.html .nojekyll
-          git diff --cached --quiet || git commit -m "update: split mileage only, empty km input"
+          git diff --cached --quiet || git commit -m "update: version to minute, km hint, drop share note"
           git push
