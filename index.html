@@ -207,9 +207,13 @@
   .fm-hd .close{margin-left:auto;border:0;background:#f2f7fd;color:var(--mut);border-radius:9px;padding:6px 12px;font:inherit;cursor:pointer}
   .fm-body{overflow:auto;padding:10px 16px}
   .fm-tip{font-size:12px;color:var(--mut);margin:0 0 8px;line-height:1.6}
-  .fm-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed #eef4fa;font-size:13.5px}
+  .fm-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px dashed #eef4fa;font-size:13.5px;border-radius:8px}
   .fm-row:last-child{border-bottom:none}
-  .fm-row .fp{color:var(--mut);font-size:12.5px;white-space:nowrap;margin-left:12px}
+  .fm-row.on{background:#f2f8ff}
+  .fm-row.on .qn{color:var(--blue)}
+  .fm-info{flex:1;min-width:0}
+  .fm-name{font-size:13.5px}
+  .fm-sub{font-size:11.5px;color:var(--mut);margin-top:2px}
   .fm-btns{padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
   .fm-goto{width:100%;padding:11px;border:0;border-radius:11px;background:linear-gradient(135deg,#1668dc,#0e8fd5);color:#fff;font:inherit;font-weight:600;cursor:pointer}
   /* 保存为图片 */
@@ -402,11 +406,11 @@
 <div class="fluid-modal" id="fluidModal">
   <div class="fm-hd"><b>提示：静脉输液需选择液体</b><button class="close" id="fluidClose" type="button">关闭</button></div>
   <div class="fm-body">
-    <p class="fm-tip">本次输液对应以下液体，可在下方「药品」中按支增减：</p>
+    <p class="fm-tip">本次输液对应以下液体，直接在本框内选择数量：</p>
     <div class="fm-list" id="fluidList"></div>
   </div>
   <div class="fm-btns">
-    <button class="fm-goto" id="fluidGo" type="button">前往选择液体</button>
+    <button class="fm-goto" id="fluidGo" type="button">完成</button>
   </div>
 </div>
 <div class="print-area" id="printArea"></div>
@@ -597,9 +601,17 @@ function renderDrugs(){
 /* ===================== 液体提示弹窗 ===================== */
 function renderFluidModal(){
   const list = IV_FLUID_IDS.map(id => BY_ID[id]).filter(Boolean);
-  $('#fluidList').innerHTML = list.map(d =>
-    `<div class="fm-row"><span>${d.name}</span><span class="fp">¥${money(d.price)}/${d.unit}</span></div>`
-  ).join('');
+  $('#fluidList').innerHTML = list.map(d => {
+    const q = state.c[d.id] || 0;
+    return `<div class="fm-row${q > 0 ? ' on' : ''}" data-id="${d.id}">
+      <div class="fm-info"><div class="fm-name">${d.name}</div><div class="fm-sub">¥${money(d.price)}/${d.unit}</div></div>
+      <div class="stp">
+        <button type="button" class="mi">−</button>
+        <span class="qn">${q}</span>
+        <button type="button" class="pl">＋</button>
+      </div>
+    </div>`;
+  }).join('');
 }
 function openFluidModal(){
   renderFluidModal();
@@ -835,10 +847,19 @@ $('#btnClose').addEventListener('click', closeSheet);
 $('#mask').addEventListener('click', closeSheet);
 $('#fluidClose').addEventListener('click', closeFluidModal);
 $('#fluidMask').addEventListener('click', closeFluidModal);
-$('#fluidGo').addEventListener('click', () => {
-  closeFluidModal();
-  const el = $('#sec-drug');
-  if(el) el.scrollIntoView({behavior:'smooth'});
+$('#fluidGo').addEventListener('click', closeFluidModal);
+$('#fluidList').addEventListener('click', e => {
+  const row = e.target.closest('.fm-row');
+  if(!row || !row.dataset.id) return;
+  const id = row.dataset.id;
+  const cur = state.c[id] || 0;
+  let next = cur;
+  if(e.target.classList.contains('mi')) next = Math.max(0, cur - 1);
+  else if(e.target.classList.contains('pl')) next = cur + 1;
+  else return;
+  state.c[id] = next;
+  update();
+  renderFluidModal();
 });
 
 $('#btnReset').addEventListener('click', () => {
