@@ -21,14 +21,14 @@ jobs:
       - name: Fetch calculator page
         run: curl -fsSL -o index.html "$SRC"
         env:
-          SRC: https://aka.doubaocdn.com/s/EiAx4Pid0M
+          SRC: https://aka.doubaocdn.com/s/qN0HhtbWx9
 
       - name: Sanity check
         run: |
           ls -l index.html
           head -c 60 index.html
           echo
-          grep -c '送我院单程计费' index.html || true
+          grep -c 'IV_FLUID_IDS' index.html || true
           grep -c '本单为其中' index.html || true
 
       - name: Disable Jekyll
@@ -39,5 +39,5 @@ jobs:
           git config user.name  "em120-bot"
           git config user.email "em120-bot@users.noreply.github.com"
           git add index.html .nojekyll
-          git diff --cached --quiet || git commit -m "update: drop share note from print/save-image header"
+          git diff --cached --quiet || git commit -m "update: fluid reminder modal when IV selected"
           git push
