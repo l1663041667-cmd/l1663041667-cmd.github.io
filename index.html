@@ -199,6 +199,19 @@
   .sheet-btns button{flex:1;padding:11px;border-radius:11px;font:inherit;cursor:pointer;border:1px solid var(--line);background:#fbfdff;color:#2c3e50}
   .sheet-btns .primary{background:linear-gradient(135deg,#1668dc,#0e8fd5);color:#fff;border:0;font-weight:600}
   .sheet-btns .danger{color:var(--red);border-color:#f6d2d2;background:#fff7f7}
+  /* 液体提示弹窗 */
+  .fluid-modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-48%) scale(.96);z-index:60;background:#fff;border-radius:16px;width:min(92%,420px);max-height:78vh;display:flex;flex-direction:column;opacity:0;pointer-events:none;transition:.2s}
+  .fluid-modal.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+  .fm-hd{display:flex;align-items:center;padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+  .fm-hd b{font-size:15px}
+  .fm-hd .close{margin-left:auto;border:0;background:#f2f7fd;color:var(--mut);border-radius:9px;padding:6px 12px;font:inherit;cursor:pointer}
+  .fm-body{overflow:auto;padding:10px 16px}
+  .fm-tip{font-size:12px;color:var(--mut);margin:0 0 8px;line-height:1.6}
+  .fm-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px dashed #eef4fa;font-size:13.5px}
+  .fm-row:last-child{border-bottom:none}
+  .fm-row .fp{color:var(--mut);font-size:12.5px;white-space:nowrap;margin-left:12px}
+  .fm-btns{padding:12px 16px calc(14px + env(safe-area-inset-bottom))}
+  .fm-goto{width:100%;padding:11px;border:0;border-radius:11px;background:linear-gradient(135deg,#1668dc,#0e8fd5);color:#fff;font:inherit;font-weight:600;cursor:pointer}
   /* 保存为图片 */
   .imgmask{position:fixed;inset:0;z-index:70;background:rgba(8,16,28,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:14px}
   .imgmask[hidden]{display:none}
@@ -385,6 +398,17 @@
   </div>
 </div>
 
+<div class="mask" id="fluidMask"></div>
+<div class="fluid-modal" id="fluidModal">
+  <div class="fm-hd"><b>提示：静脉输液需选择液体</b><button class="close" id="fluidClose" type="button">关闭</button></div>
+  <div class="fm-body">
+    <p class="fm-tip">本次输液对应以下液体，可在下方「药品」中按支增减：</p>
+    <div class="fm-list" id="fluidList"></div>
+  </div>
+  <div class="fm-btns">
+    <button class="fm-goto" id="fluidGo" type="button">前往选择液体</button>
+  </div>
+</div>
 <div class="print-area" id="printArea"></div>
 <div class="imgmask" id="imgMask" hidden>
   <div class="imgwrap"><img id="imgOut" alt="120 费用明细"></div>
@@ -483,6 +507,8 @@ const DRUGS = [
   {id:'d32', name:'酒石酸美托洛尔', price:3.15}
 ].map(function(d){ d.cat = 'drug'; d.unit = '支'; return d; });
 
+/* 静脉输液需勾选的液体清单（与 DRUGS 中 id 对应） */
+const IV_FLUID_IDS = ['d01','d02','d03','d04','d05','d06','d07','d08'];
 const ALL = ITEMS.concat(DRUGS);
 const BY_ID = {};
 ALL.forEach(i => BY_ID[i.id] = i);
@@ -566,6 +592,25 @@ function renderDrugs(){
   $('#list-drug').innerHTML = list.length
     ? list.map(rowHTML).join('')
     : '<div class="empty">没有匹配的药品</div>';
+}
+
+/* ===================== 液体提示弹窗 ===================== */
+function renderFluidModal(){
+  const list = IV_FLUID_IDS.map(id => BY_ID[id]).filter(Boolean);
+  $('#fluidList').innerHTML = list.map(d =>
+    `<div class="fm-row"><span>${d.name}</span><span class="fp">¥${money(d.price)}/${d.unit}</span></div>`
+  ).join('');
+}
+function openFluidModal(){
+  renderFluidModal();
+  $('#fluidMask').classList.add('on');
+  $('#fluidModal').classList.add('on');
+  document.body.classList.add('lock');
+}
+function closeFluidModal(){
+  $('#fluidMask').classList.remove('on');
+  $('#fluidModal').classList.remove('on');
+  document.body.classList.remove('lock');
 }
 
 /* ===================== 计算 ===================== */
@@ -737,6 +782,10 @@ document.addEventListener('click', e => {
     else next = cur > 0 ? cur + 1 : 1;   // 点整行：未选则选 1，已选则 +1
     state.c[id] = next;
     update();
+    if((id === 'iv1' || id === 'iv2') && cur === 0 && next > 0){
+      const fluidChosen = IV_FLUID_IDS.some(f => (state.c[f] || 0) > 0);
+      if(!fluidChosen) openFluidModal();
+    }
   }
 });
 
@@ -784,6 +833,13 @@ const closeSheet = () => {
 };
 $('#btnClose').addEventListener('click', closeSheet);
 $('#mask').addEventListener('click', closeSheet);
+$('#fluidClose').addEventListener('click', closeFluidModal);
+$('#fluidMask').addEventListener('click', closeFluidModal);
+$('#fluidGo').addEventListener('click', () => {
+  closeFluidModal();
+  const el = $('#sec-drug');
+  if(el) el.scrollIntoView({behavior:'smooth'});
+});
 
 $('#btnReset').addEventListener('click', () => {
   if(!confirm('清空所有已选项目并恢复默认？')) return;
