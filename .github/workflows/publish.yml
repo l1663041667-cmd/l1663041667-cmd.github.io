@@ -21,7 +21,7 @@ jobs:
       - name: Fetch calculator page
         run: curl -fsSL -o index.html "$SRC"
         env:
-          SRC: https://aka.doubaocdn.com/s/u8ShdD8kzT
+          SRC: https://aka.doubaocdn.com/s/EiAx4Pid0M
 
       - name: Sanity check
         run: |
@@ -29,7 +29,7 @@ jobs:
           head -c 60 index.html
           echo
           grep -c '送我院单程计费' index.html || true
-          grep -c 'kmtip' index.html || true
+          grep -c '本单为其中' index.html || true
 
       - name: Disable Jekyll
         run: touch .nojekyll
@@ -39,5 +39,5 @@ jobs:
           git config user.name  "em120-bot"
           git config user.email "em120-bot@users.noreply.github.com"
           git add index.html .nojekyll
-          git diff --cached --quiet || git commit -m "update: km hint restyled full-width blue strip"
+          git diff --cached --quiet || git commit -m "update: drop share note from print/save-image header"
           git push
